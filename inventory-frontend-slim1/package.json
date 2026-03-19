@@ -1,0 +1,24 @@
+{
+  "name": "inventory-frontend-slim1",
+  "version": "1.0.0",
+  "description": "\u7cbe\u7b80\u7248\u5e93\u5b58\u7ba1\u7406\u7cfb\u7edf\u524d\u7aef",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "vue": "^3.4.0",
+    "vue-router": "^4.2.0",
+    "pinia": "^2.1.0",
+    "element-plus": "^2.4.0",
+    "@element-plus/icons-vue": "^2.1.0",
+    "axios": "^1.6.0",
+    "dayjs": "^1.11.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.0.0",
+    "vite": "^5.0.0"
+  }
+}

@@ -1,0 +1,147 @@
+# ====================
+# 依赖目录
+# ====================
+# 前端 (Vue 3)
+inventory-frontend-slim1/node_modules/
+inventory-frontend-slim1/package-lock.json
+inventory-frontend-slim1/yarn.lock
+inventory-frontend-slim1/pnpm-lock.yaml
+
+# 后端 (NestJS)
+inventory-backend-slim/node_modules/
+inventory-backend-slim/package-lock.json
+inventory-backend-slim/yarn.lock
+inventory-backend-slim/pnpm-lock.yaml
+
+# ====================
+# 构建产物
+# ====================
+# 前端构建
+inventory-frontend-slim1/dist/
+inventory-frontend-slim1/dist-ssr/
+
+# 后端构建
+inventory-backend-slim/dist/
+
+# ====================
+# 环境变量文件（重要！）
+# ====================
+# 前端环境
+inventory-frontend-slim1/.env
+inventory-frontend-slim1/.env.local
+inventory-frontend-slim1/.env.*.local
+
+# 后端环境
+inventory-backend-slim/.env
+inventory-backend-slim/.env.local
+inventory-backend-slim/.env.*.local
+inventory-backend-slim/.env.development
+inventory-backend-slim/.env.production
+inventory-backend-slim/.env.test
+
+# ====================
+# 日志文件
+# ====================
+# 通用日志
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# 后端日志 (NestJS 默认)
+inventory-backend-slim/logs/
+*.pid
+*.seed
+*.pid.lock
+
+# ====================
+# 测试覆盖率
+# ====================
+coverage/
+*.lcov
+test-results/
+junit.xml
+
+# 前后端测试
+inventory-frontend-slim1/coverage/
+inventory-backend-slim/coverage/
+
+# ====================
+# IDE/编辑器
+# ====================
+.vscode/
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# ====================
+# 缓存文件
+# ====================
+# 前端缓存
+inventory-frontend-slim1/.vite/
+inventory-frontend-slim1/.vitepress/cache/
+
+# 后端缓存
+inventory-backend-slim/.temp/
+inventory-backend-slim/.cache/
+
+# TypeScript
+*.tsbuildinfo
+inventory-frontend-slim1/tsconfig.tsbuildinfo
+inventory-backend-slim/tsconfig.tsbuildinfo
+
+# ====================
+# 数据库文件
+# ====================
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+
+# ====================
+# 上传文件（根据项目需求）
+# ====================
+inventory-backend-slim/uploads/
+inventory-backend-slim/static/
+inventory-backend-slim/public/
+
+# ====================
+# 临时文件
+# ====================
+*.tmp
+*.temp
+*.bak
+*.old
+*.pid
+*.seed
+*.pid.lock
+
+# ====================
+# 私有密钥（如果有）
+# ====================
+*.pem
+*.key
+*.crt
+*.p12
+
+# ====================
+# Docker (如果你用的话)
+# ====================
+.docker/
+*.pid
+docker-compose.override.yml
+
+# ====================
+# 全局忽略（但不强制）
+# ====================
+# 以下是可选忽略，根据实际情况决定是否启用
+# .history/
+# .vercel/
+# .netlify/
+# .env.staging
