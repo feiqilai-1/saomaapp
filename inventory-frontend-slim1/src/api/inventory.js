@@ -27,7 +27,7 @@ export const inventoryApi = {
    * @param {number} id - 商品ID
    */
   getById(id) {
-    return apiClient.get(`/inventory/${id}`)
+    return apiClient.get(`/inventory/getOne/${id}`)
   },
 
   /**
@@ -44,7 +44,7 @@ export const inventoryApi = {
    * @param {Object} data - 要更新的字段
    */
   update(id, data) {
-    return apiClient.patch(`/inventory/${id}`, data)
+    return apiClient.patch(`/inventory/update/${id}`, data)
   },
 
   /**
@@ -52,7 +52,7 @@ export const inventoryApi = {
    * @param {number} id - 商品ID
    */
   delete(id) {
-    return apiClient.delete(`/inventory/${id}`)
+    return apiClient.delete(`/inventory/delete/${id}`)
   },
 
   /**
@@ -62,7 +62,7 @@ export const inventoryApi = {
    * @param {string} remark - 调整备注
    */
   adjustStock(id, change, remark = '') {
-    return apiClient.post(`/inventory/${id}/adjust`, { change, remark })
+    return apiClient.post(`/inventory/adjust/${id}`, { change, remark })
   },
 
   /**

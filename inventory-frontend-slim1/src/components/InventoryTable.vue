@@ -7,27 +7,22 @@
   <div class="inventory-table">
     <!-- 搜索栏 -->
     <el-card shadow="hover" class="search-card">
-      <el-form :inline="true" :model="searchForm" @keyup.enter="handleSearch">
-        <el-form-item label="商品名称">
-          <el-input
-            v-model="searchForm.name"
-            placeholder="输入商品名称搜索"
-            clearable
-          />
-        </el-form-item>
-        <el-form-item label="分类">
-          <el-select v-model="searchForm.categoryId" placeholder="全部" clearable>
-            <el-option
-              v-for="item in categories"
-              :key="item.id"
-              :label="item.name"
-              :value="item.id"
-            />
-          </el-select>
-        </el-form-item>
+      <el-form class="search-form" :inline="true" :model="searchForm" @keyup.enter="handleSearch()">
+        <div>
+          <el-form-item label="商品名称">
+            <el-input v-model="searchForm.name" placeholder="输入商品名称搜索" clearable />
+          </el-form-item>
+          <el-form-item label="分类">
+            <el-select style="width: 130px" v-model="searchForm.categoryId" placeholder="全部" clearable>
+              <el-option v-for="item in categories" :key="item.id" :label="item.name" :value="item.id" />
+            </el-select>
+          </el-form-item>
+        </div>
         <el-form-item>
-          <el-button type="primary" @click="handleSearch">
-            <el-icon><Search /></el-icon>查询
+          <el-button type="primary" @click="handleSearch()">
+            <el-icon>
+              <Search />
+            </el-icon>查询
           </el-button>
           <el-button @click="resetSearch">重置</el-button>
         </el-form-item>
@@ -35,13 +30,7 @@
     </el-card>
 
     <!-- 表格 -->
-    <el-table
-      v-loading="loading"
-      :data="data"
-      border
-      stripe
-      style="width: 100%"
-    >
+    <el-table v-loading="loading" :data="data" border stripe style="width: 100%" height="calc(100vh - 250px)">
       <el-table-column prop="name" width="80" label="图片">
         <template #default="{ row }">
           <div class="table-img">
@@ -50,7 +39,7 @@
         </template>
       </el-table-column>
       <el-table-column prop="locatorCode" label="货架码" width="80" />
-      <el-table-column prop="name" label="商品名称" min-width="250"  />
+      <el-table-column prop="name" label="商品名称" min-width="250" />
       <el-table-column prop="quantity" label="库存" width="80" align="center">
         <template #default="{ row }">
           <el-tag :type="getStockStatus(row.quantity, row.safeStock).type" size="small">
@@ -74,6 +63,7 @@
           <span v-else>-</span>
         </template>
       </el-table-column>
+      <el-table-column prop="sku" label="条形码" width="80" />
       <el-table-column label="操作" width="220" fixed="right">
         <template #default="{ row }">
           <el-button type="primary" link @click="handleView(row.id)">详情</el-button>
@@ -86,25 +76,14 @@
 
     <!-- 分页 -->
     <div class="pagination">
-      <el-pagination
-        v-model:current-page="currentPage"
-        v-model:page-size="pageSize"
-        :total="total"
-        :page-sizes="[10, 20, 50, 100]"
-        layout="total, sizes, prev, pager, next, jumper"
-        @size-change="handleSizeChange"
-        @current-change="handleCurrentChange"
-      />
+      <el-pagination v-model:current-page="currentPage" v-model:page-size="pageSize" :total="total"
+        :page-sizes="[10, 20, 50, 100]" layout="total, sizes, prev, pager, next, jumper" @size-change="handleSizeChange"
+        @current-change="handleCurrentChange" />
     </div>
 
     <!-- 库存调整弹窗 -->
-    <StockAdjustDialog
-      :visible="adjustDialogVisible"
-      :inventory-id="currentId"
-      :current-quantity="currentQuantity"
-      @update:visible="adjustDialogVisible = $event"
-      @success="handleAdjustSuccess"
-    />
+    <StockAdjustDialog :visible="adjustDialogVisible" :inventory-id="currentId" :current-quantity="currentQuantity"
+      @update:visible="adjustDialogVisible = $event" @success="handleAdjustSuccess" />
   </div>
 </template>
 
@@ -163,12 +142,12 @@ const currentQuantity = ref(0)
 /**
  * 处理搜索
  */
-const handleSearch = () => {
-  currentPage.value = 1
+const handleSearch = (val = 1) => {
+  currentPage.value = val
   emit('search', {
     name: searchForm.value.name || undefined,
     categoryId: searchForm.value.categoryId || undefined,
-    skip: (currentPage.value - 1) * pageSize.value,
+    page: currentPage.value,
     limit: pageSize.value
   })
 }
@@ -226,7 +205,7 @@ const handleDelete = (row) => {
   }).then(async () => {
     await inventoryStore.deleteInventory(row.id)
     emit('refresh')
-  }).catch(() => {})
+  }).catch(() => { })
 }
 
 /**
@@ -243,13 +222,12 @@ const handleSizeChange = (val) => {
  * @param {number} val - 新的页码
  */
 const handleCurrentChange = (val) => {
-  currentPage.value = val
-  handleSearch()
+  handleSearch(val)
 }
 
 const getImageUrl = url => {
-  if(url.endsWith('@88h_88w_1e')) {
-    return url.slice(0,-11)
+  if (url.endsWith('@88h_88w_1e')) {
+    return url.slice(0, -11)
   }
   return url
 }
@@ -258,6 +236,12 @@ const getImageUrl = url => {
 <style scoped>
 .search-card {
   margin-bottom: 20px;
+}
+.search-form {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: -18px;
 }
 
 .pagination {
@@ -270,9 +254,11 @@ const getImageUrl = url => {
   margin-right: 4px;
   margin-bottom: 2px;
 }
+
 .table-img {
   width: 80px;
   height: 80px;
+
   &>img {
     width: 100%;
   }

@@ -24,5 +24,9 @@ export default defineConfig({
         changeOrigin: true
       }
     }
+  },
+  build: {
+    outDir: '../inventory-backend-slim/public',  // 直接输出到后端 public 目录
+    emptyOutDir: true,  // 构建前清空目录
   }
 })

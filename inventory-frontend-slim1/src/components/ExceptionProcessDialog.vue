@@ -44,7 +44,7 @@
         <el-form-item label="搜索商品" prop="searchKeyword">
           <el-input
             v-model="searchKeyword"
-            placeholder="输入商品名称或SKU搜索"
+            placeholder="输入商品名称搜索"
             clearable
             @keyup.enter="searchProducts"
           >
@@ -64,7 +64,7 @@
             highlight-current-row
             @current-change="handleSelectProduct"
           >
-            <el-table-column prop="sku" label="SKU" width="120" />
+            <el-table-column prop="sku" label="条形码" width="120" />
             <el-table-column prop="name" label="商品名称" min-width="200" show-overflow-tooltip />
             <el-table-column prop="quantity" label="当前库存" width="100" align="center" />
             <el-table-column prop="shopIds" label="店铺ID" width="150">

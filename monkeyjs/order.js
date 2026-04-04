@@ -36,6 +36,7 @@
 
         // 订单列表接口路径关键字（用于识别目标请求）
         orderListPath: '/gw/api/unified/r/order/list/page/unprocessed',
+        history: '/gw/api/unified/r/order/list/page/history',
 
         // localStorage 存储键名
         storageKeys: {
@@ -54,9 +55,10 @@
          * @returns {Promise<boolean>} 是否成功
          */
     function pushSingle(data) {
-        if(data.length === 0) {
+        if (data.length === 0) {
             return
         }
+        console.log(data)
         return new Promise((resolve) => {
             GM_xmlhttpRequest({
                 method: 'POST',
@@ -96,14 +98,13 @@
      */
     function processMeituanSearchData(responseData, source = 'unknown') {
         try {
-            const orderSet = new Set(JSON.parse(localStorage.getItem(CONFIG.storageKeys.processed)) || [])
-
             // 检查响应数据格式是否正确
             if (responseData && responseData.code === 0 && responseData.data && responseData.data.orderList) {
                 const orderList = []
                 responseData.data.orderList.forEach(item => {
                     const detail = JSON.parse(item?.orderInfo || {})
-                    if (orderSet.has(detail.unifiedBasicInfo.wmOrderViewId || detail.unifiedBasicInfo.orderStatus !== 8)) {
+                    const commonDetail = JSON.parse(item?.commonInfo || {})
+                    if (![4, 8].includes(detail.unifiedBasicInfo.orderStatus)) {
                         return
                     }
 
@@ -117,16 +118,19 @@
                     })
                     orderList.push({
                         orderId: detail.unifiedBasicInfo.wmOrderViewId,
-                        time: detail.unifiedBasicInfo.orderTimeFmt,
+                        orderTime: commonDetail.order_time,
                         shopIndex: CONFIG.shopMap[detail.unifiedBasicInfo.wmPoiId],
-                        status: detail.unifiedBasicInfo.orderStatus,
-                        products
+                        shopName: detail.unifiedBasicInfo.wmPoiId,
+                        status: commonDetail.orderStatus,
+                        products,
+                        daySeq: commonDetail.wm_poi_order_dayseq,
+                        customerPay: detail.orderChargeBlockBO.userPayTotalAmount,
+                        actualAmount:detail.orderChargeBlockBO.finalSettlementAmount,
+                        // 5 代表平台抽取佣金数据项 数据为展示文本￥41.50，需要截取
+                        platformCommission: detail.orderChargeBlockBO?.settlementItems?.find(item => item.type === 5).priceText?.slice(2) || '',
+
                     })
-
-                    orderSet.add(detail.unifiedBasicInfo.wmOrderViewId)
                 })
-                localStorage.setItem(CONFIG.storageKeys.processed, JSON.stringify([...orderSet]))
-
                 const allOrder = JSON.parse(localStorage.getItem(CONFIG.storageKeys.orderList)) || []
                 pushSingle([...allOrder, ...orderList]).then(() => {
                     localStorage.setItem(CONFIG.storageKeys.orderList, '[]')
@@ -148,7 +152,7 @@
         return originalFetch.apply(this, args).then(response => {
             // 检查是否是目标接口
             const url = args[0];
-            if (typeof url === 'string' && url.includes(CONFIG.orderListPath)) {
+            if (typeof url === 'string' && (url.includes(CONFIG.orderListPath) || url.includes(CONFIG.history))) {
                 // 克隆响应以便多次读取
                 const clonedResponse = response.clone();
 
@@ -185,7 +189,7 @@
 
     // 重写send方法
     XMLHttpRequest.prototype.send = function (...args) {
-        if (this._url && typeof this._url === 'string' && this._url.includes(CONFIG.orderListPath)) {
+        if (this._url && typeof this._url === 'string' && (this._url.includes(CONFIG.orderListPath) || this._url.includes(CONFIG.history))) {
             this.addEventListener('load', function () {
                 try {
                     if (this.status === 200) {
@@ -201,5 +205,5 @@
         return originalXHRSend.apply(this, args);
     };
 
-    console.log(`【美团医药】脚本已加载，正在监听${CONFIG.orderListPath}接口...`);
+    console.log(`【美团医药】脚本已加载，正在监听${CONFIG.orderListPath}，${CONFIG.history}接口...`);
 })();

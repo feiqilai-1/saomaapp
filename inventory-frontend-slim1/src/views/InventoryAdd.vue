@@ -29,7 +29,7 @@
             <el-form-item label="SKU" prop="sku">
               <el-input
                 v-model="form.sku"
-                placeholder="请输入商品SKU，唯一标识"
+                placeholder="请输入商品条形码，唯一标识"
                 clearable
               />
             </el-form-item>

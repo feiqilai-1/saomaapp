@@ -74,13 +74,14 @@
     <el-card>
       <el-table
         v-loading="loading"
-        :data="logList"
+        :data="tableData"
+        row-key="id"
         border
         stripe
         style="width: 100%"
+        :tree-props="{children: 'children', hasChildren: 'hasChildren'}"
       >
-        <el-table-column type="index" width="50" label="#" />
-        <el-table-column prop="deductTime" label="扣减时间" width="160">
+        <el-table-column prop="deductTime" label="扣减时间" width="250">
           <template #default="{ row }">
             {{ formatDateTime(row.deductTime) }}
           </template>
@@ -124,7 +125,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
 import { inventoryApi } from '@/api/inventory'
@@ -149,6 +150,18 @@ const stats = ref({
 const filterForm = reactive({
   dateRange: [],
   status: undefined
+})
+
+const tableData = computed(() => {
+  const orderMap = {}
+      logList.value.map(item => {
+        if(!orderMap[item.orderId]) {
+          orderMap[item.orderId] = [{...item, id: item.orderId}]
+        }else{
+          orderMap[item.orderId].push(item)
+        }
+      })
+      return Object.keys(orderMap).map(item => ({...orderMap[item][0], children: orderMap[item].slice(1)}))
 })
 
 /**

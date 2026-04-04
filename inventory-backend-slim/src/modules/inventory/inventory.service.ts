@@ -3,22 +3,22 @@
  * 处理商品库存相关的业务逻辑
  */
 
-import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, Logger, forwardRef, Inject } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, Like } from 'typeorm';
 import { Inventory } from './entities/inventory.entity';
 import { CreateInventoryDto } from './dto/create-inventory.dto';
 import { UpdateInventoryDto } from './dto/update-inventory.dto';
-import { DeductOrderDto } from './dto/deduct-inventory.dto';
-
-// ==================== 新增导入 ====================
+import { DeductOrderDto, DeductInventoryDto, DeductProductDto } from './dto/deduct-inventory.dto';
 import { ProcessedOrder } from './entities/processed-order.entity';
 import { OrderException, ExceptionStatus, ErrorType } from './entities/order-exception.entity';
 import { DeductionLog } from './entities/deduction-log.entity';
 import { ExceptionQueryDto } from './dto/exception-query.dto';
 import { ProcessExceptionDto, ProcessAction } from './dto/process-exception.dto';
 import { DeductionLogQueryDto } from './dto/deduction-log-query.dto';
-// ==================== 新增导入结束 ====================
+import { OrderService } from '../order/order.service';
+import { SaveOrderDto } from '../order/dto/save-order.dto';
+
 
 @Injectable()
 export class InventoryService {
@@ -27,52 +27,62 @@ export class InventoryService {
   constructor(
     @InjectRepository(Inventory)
     private inventoryRepository: Repository<Inventory>,
-    
-    // ==================== 新增Repository ====================
     @InjectRepository(ProcessedOrder)
     private processedOrderRepository: Repository<ProcessedOrder>,
-    
+
     @InjectRepository(OrderException)
     private exceptionRepository: Repository<OrderException>,
-    
+
     @InjectRepository(DeductionLog)
     private deductionLogRepository: Repository<DeductionLog>,
-    // ==================== 新增Repository结束 ====================
-    
+
     private dataSource: DataSource,
-  ) {}
+    @Inject(forwardRef(() => OrderService))  // 使用 forwardRef
+    private orderService: OrderService,  // 添加这行
+  ) { }
 
   /**
-   * 获取库存列表（支持模糊搜索和分类筛选）
-   * @param name 商品名称模糊搜索
-   * @param categoryId 分类ID筛选
-   * @param skip 跳过记录数
-   * @param limit 返回数量
-   * @returns 商品列表
-   */
+ * 获取库存列表（支持模糊搜索和分类筛选）- 带分页信息
+ * @param name 商品名称模糊搜索
+ * @param categoryId 分类ID筛选
+ * @param page 当前页码
+ * @param limit 每页条数
+ * @returns 商品列表和分页信息
+ */
   async findAll(
     name?: string,
     categoryId?: number,
-    skip = 0,
-    limit = 100,
-  ): Promise<Inventory[]> {
+    page = 1,
+    limit = 20,
+  ): Promise<{ items: Inventory[]; total: number; page: number; limit: number }> {
     const where: any = {};
-    
+
     if (name) {
       where.name = Like(`%${name}%`);
     }
-    
+
     if (categoryId) {
       where.categoryId = categoryId;
     }
 
-    return this.inventoryRepository.find({
+    // 查询总数
+    const total = await this.inventoryRepository.count({ where });
+
+    // 查询分页数据
+    const items = await this.inventoryRepository.find({
       where,
       relations: ['category'],
       order: { createdAt: 'DESC' },
-      skip,
+      skip: (page - 1) * limit,
       take: limit,
     });
+
+    return {
+      items,
+      total,
+      page,
+      limit,
+    };
   }
 
   /**
@@ -85,7 +95,7 @@ export class InventoryService {
       .createQueryBuilder('inventory')
       .leftJoinAndSelect('inventory.category', 'category')
       .where('inventory.quantity <= inventory.safeStock');
-    
+
     if (categoryId) {
       query.andWhere('inventory.categoryId = :categoryId', { categoryId });
     }
@@ -103,11 +113,11 @@ export class InventoryService {
       where: { id },
       relations: ['category'],
     });
-    
+
     if (!inventory) {
       throw new NotFoundException(`商品ID ${id} 不存在`);
     }
-    
+
     return inventory;
   }
 
@@ -238,9 +248,9 @@ export class InventoryService {
       await queryRunner.manager.save(inventory);
 
       await queryRunner.commitTransaction();
-      
+
       this.logger.log(`库存调整: ID=${id}, 变动=${change}, 调整前=${before}, 调整后=${after}, 来源=${source}`);
-      
+
       return { id, before, after, change };
     } catch (error) {
       await queryRunner.rollbackTransaction();
@@ -307,6 +317,7 @@ export class InventoryService {
     return this.exceptionRepository.save(exception);
   }
 
+  // TODO: 此处需要改动，根据order脚本进行更改，增加了时间，编号等字段，需要做出修改
   /**
    * 记录扣减日志
    * @param data 日志数据
@@ -320,21 +331,185 @@ export class InventoryService {
   }
 
   /**
-   * 批量扣减库存（根据店铺ID）- 增强版
-   * @param deductDto 扣减数据
-   * @returns 处理结果统计
+   * 处理单个订单的库存扣减
    */
-  async deductStock(deductDto: DeductOrderDto[]): Promise<any> {
-    console.log(typeof deductDto, Object.prototype.toString.call(deductDto), deductDto)
-    const orders = deductDto;
-    const results = [];
+  private async processOrder(order: DeductOrderDto): Promise<{
+    orderResults: any[];
+    hasError: boolean;
+    hasSuccess: boolean;
+    errors: any[];
+  }> {
+    const orderResults = [];
     const errors = [];
+    let hasError = false;
+    let hasSuccess = false;
+
+    for (const product of order.products) {
+      const result = await this.processProduct(order, product);
+
+      if (result.success) {
+        orderResults.push(result.data);
+        hasSuccess = true;
+      } else {
+        errors.push(result.error);
+        hasError = true;
+      }
+    }
+
+    return { orderResults, hasError, hasSuccess, errors };
+  }
+
+  /**
+   * 处理单个商品的库存扣减
+   */
+  private async processProduct(
+    order: DeductOrderDto,
+    product: DeductProductDto,
+  ): Promise<{ success: boolean; data?: any; error?: any }> {
+    const logData = {
+      orderId: order.orderId,
+      shopIndex: order.shopIndex,
+      productId: product.id,
+      quantity: product.quantity,
+    };
+
+    try {
+      const inventory = await this.findByShopId(order.shopIndex, product.id);
+
+      if (!inventory) {
+        const errorMsg = `未找到匹配的商品: 店铺索引=${order.shopIndex}, 店铺ID=${product.id}`;
+        await this.handleProductFailure(order, product, logData, ErrorType.NOT_FOUND, errorMsg);
+        return { success: false, error: { orderId: order.orderId, productId: product.id, error: errorMsg } };
+      }
+
+      if (inventory.quantity < product.quantity) {
+        const errorMsg = `库存不足: SKU=${inventory.sku}, 当前库存=${inventory.quantity}, 需要=${product.quantity}`;
+        await this.handleProductFailure(order, product, logData, ErrorType.STOCK_ERROR, errorMsg);
+        return { success: false, error: { orderId: order.orderId, productId: product.id, error: errorMsg } };
+      }
+
+      // 扣减库存
+      const beforeStock = inventory.quantity;
+      const adjustResult = await this.adjustStock(
+        inventory.id,
+        -product.quantity,
+        order.orderId,
+        `店铺${order.shopIndex}订单自动出库: ${order.orderId}`,
+      );
+
+      // 记录成功日志
+      await this.recordDeductionLog({
+        ...logData,
+        matchedSku: inventory.sku,
+        matchedName: inventory.name,
+        beforeStock,
+        afterStock: adjustResult.after,
+        status: 1,
+      });
+
+      return {
+        success: true,
+        data: {
+          productId: product.id,
+          matchedSku: inventory.sku,
+          matchedName: inventory.name,
+          shopIndex: order.shopIndex,
+          quantity: -product.quantity,
+          beforeStock: adjustResult.before,
+          afterStock: adjustResult.after,
+          success: true,
+        },
+      };
+    } catch (error) {
+      await this.handleProductFailure(order, product, logData, ErrorType.OTHER, error.message);
+      return { success: false, error: { orderId: order.orderId, productId: product.id, error: error.message } };
+    }
+  }
+
+  /**
+   * 处理商品扣减失败
+   */
+  private async handleProductFailure(
+    order: DeductOrderDto,
+    product: DeductProductDto,
+    logData: any,
+    errorType: ErrorType,
+    errorMsg: string,
+  ): Promise<void> {
+    this.logger.warn(errorMsg);
+
+    await this.recordException(
+      order.orderId,
+      order.shopIndex,
+      product,
+      errorType,
+      errorMsg,
+    );
+
+    await this.recordDeductionLog({
+      ...logData,
+      status: 0,
+      errorMessage: errorMsg,
+    });
+  }
+
+  /**
+   * 保存订单信息
+   */
+  private async saveOrderRecord(
+    order: DeductOrderDto,
+    orderResults: any[],
+    errors: any[],
+  ): Promise<void> {
+    try {
+      const saveProducts = order.products.map(product => {
+        const result = orderResults.find(r => r.productId === product.id);
+        const error = errors.find(e => e.productId === product.id);
+
+        return {
+          productId: product.id,
+          productName: product.name || '',
+          quantity: product.quantity,
+          matchedSku: result?.matchedSku || null,
+          matchedName: result?.matchedName || null,
+          deductionStatus: result?.success ? 1 : 0,
+          errorMessage: error?.error || null,
+        };
+      });
+
+      const saveOrderDto: SaveOrderDto = {
+        orderId: order.orderId,
+        shopIndex: order.shopIndex,
+        shopName: order.shopName || `店铺${order.shopIndex + 1}`,
+        daySeq: order.daySeq || 0,
+        orderTime: order.orderTime || Math.floor(Date.now() / 1000),
+        customerPay: order.customerPay || 0,
+        platformCommission: order.platformCommission || 0,
+        actualAmount: order.actualAmount || 0,
+        orderStatus: order.status,
+        orderData: order.rawData || null,
+        products: saveProducts,
+      };
+
+      await this.orderService.saveOrder(saveOrderDto);
+      this.logger.log(`订单 ${order.orderId} 信息已保存`);
+    } catch (saveError) {
+      this.logger.error(`保存订单信息失败: ${saveError.message}`);
+    }
+  }
+
+  /**
+   * 批量扣减库存（主方法）
+   */
+  async deductStock(orders: DeductOrderDto[]): Promise<any> {
+    const results = [];
+    const allErrors = [];
 
     this.logger.log(`开始扣减库存: 订单数=${orders.length}`);
 
     for (const order of orders) {
-      // 只处理已完成订单 (status=8)
-      if (order.status !== 8) {
+      // 只处理已完成订单
+      if (![4, 8].includes(order.status)) {
         this.logger.log(`订单 ${order.orderId} 状态为 ${order.status}，跳过`);
         results.push({
           orderId: order.orderId,
@@ -344,7 +519,7 @@ export class InventoryService {
         continue;
       }
 
-      // 幂等性检查：是否已处理过此订单
+      // 幂等性检查
       const isProcessed = await this.isOrderProcessed(order.orderId, order.shopIndex);
       if (isProcessed) {
         this.logger.log(`订单 ${order.orderId} 已处理过，跳过`);
@@ -356,148 +531,30 @@ export class InventoryService {
         continue;
       }
 
-      const orderResults = [];
-      let hasError = false;
+      // 处理订单中的商品
+      const { orderResults, hasError, hasSuccess, errors } = await this.processOrder(order);
+      allErrors.push(...errors);
 
-      for (const product of order.products) {
-        const logData = {
-          orderId: order.orderId,
-          shopIndex: order.shopIndex,
-          productId: product.id,
-          quantity: product.quantity,
-        };
+      // 保存订单记录（无论成功还是失败）
+      await this.saveOrderRecord(order, orderResults, errors);
 
-        try {
-          // 根据店铺索引和ID查找商品
-          const inventory = await this.findByShopId(order.shopIndex, product.id);
-
-          if (!inventory) {
-            const errorMsg = `未找到匹配的商品: 店铺索引=${order.shopIndex}, 店铺ID=${product.id}`;
-            this.logger.warn(errorMsg);
-            
-            // 记录异常
-            await this.recordException(
-              order.orderId,
-              order.shopIndex,
-              product,
-              ErrorType.NOT_FOUND,
-              errorMsg,
-            );
-            
-            // 记录失败日志
-            await this.recordDeductionLog({
-              ...logData,
-              status: 0,
-              errorMessage: errorMsg,
-            });
-            
-            errors.push({
-              orderId: order.orderId,
-              productId: product.id,
-              error: errorMsg,
-            });
-            hasError = true;
-            continue;
-          }
-
-          // 扣减前库存
-          const beforeStock = inventory.quantity;
-
-          // 检查库存是否足够
-          if (inventory.quantity < product.quantity) {
-            const errorMsg = `库存不足: SKU=${inventory.sku}, 当前库存=${inventory.quantity}, 需要=${product.quantity}`;
-            this.logger.warn(errorMsg);
-            
-            // 记录异常
-            await this.recordException(
-              order.orderId,
-              order.shopIndex,
-              product,
-              ErrorType.STOCK_ERROR,
-              errorMsg,
-            );
-            
-            // 记录失败日志
-            await this.recordDeductionLog({
-              ...logData,
-              status: 0,
-              errorMessage: errorMsg,
-            });
-            
-            errors.push({
-              orderId: order.orderId,
-              productId: product.id,
-              error: errorMsg,
-            });
-            hasError = true;
-            continue;
-          }
-
-          // 扣减库存
-          const adjustResult = await this.adjustStock(
-            inventory.id,
-            -product.quantity,
-            order.orderId,
-            `店铺${order.shopIndex}订单自动出库: ${order.orderId}`,
-          );
-
-          // 记录成功日志
-          await this.recordDeductionLog({
-            ...logData,
-            matchedSku: inventory.sku,
-            matchedName: inventory.name,
-            beforeStock,
-            afterStock: adjustResult.after,
-            status: 1,
-          });
-
-          orderResults.push({
-            productId: product.id,
-            matchedSku: inventory.sku,
-            matchedName: inventory.name,
-            shopIndex: order.shopIndex,
-            quantity: -product.quantity,
-            beforeStock: adjustResult.before,
-            afterStock: adjustResult.after,
-            success: true,
-          });
-
-        } catch (error) {
-          this.logger.error(`处理商品失败: ${error.message}`);
-          
-          // 记录异常
-          await this.recordException(
-            order.orderId,
-            order.shopIndex,
-            product,
-            ErrorType.OTHER,
-            error.message,
-          );
-          
-          // 记录失败日志
-          await this.recordDeductionLog({
-            ...logData,
-            status: 0,
-            errorMessage: error.message,
-          });
-          
-          errors.push({
-            orderId: order.orderId,
-            productId: product.id,
-            error: error.message,
-          });
-          hasError = true;
-        }
+      // 标记订单为已处理（避免重复处理）
+      if (order.products.length > 0) {
+        await this.markOrderProcessed(order.orderId, order.shopIndex);
+        this.logger.log(`订单 ${order.orderId} 已标记为已处理（成功: ${hasSuccess}, 失败: ${hasError}）`);
       }
 
-      // 如果整个订单没有错误，标记为已处理
-      if (!hasError) {
-        await this.markOrderProcessed(order.orderId, order.shopIndex);
+      // 确定订单最终状态
+      let finalStatus = 'success';
+      if (hasError && !hasSuccess) {
+        finalStatus = 'failed';
+      } else if (hasError && hasSuccess) {
+        finalStatus = 'partial';
       }
 
       results.push({
         orderId: order.orderId,
-        status: hasError ? 'partial' : 'success',
+        status: finalStatus,
         processedCount: orderResults.length,
         results: orderResults,
       });
@@ -508,11 +565,11 @@ export class InventoryService {
         total: orders.length,
         processed: results.filter(r => r.status === 'success').length,
         partial: results.filter(r => r.status === 'partial').length,
+        failed: results.filter(r => r.status === 'failed').length,
         skipped: results.filter(r => r.status === 'skipped').length,
-        failed: errors.length,
       },
       details: results,
-      errors,
+      errors: allErrors,
     };
   }
 
@@ -657,13 +714,13 @@ export class InventoryService {
    */
   async getDeductionLogStats(): Promise<any> {
     const today = new Date().toISOString().split('T')[0];
-    
+
     const [total, success, failed, todayCount] = await Promise.all([
       this.deductionLogRepository.count(),
       this.deductionLogRepository.count({ where: { status: 1 } }),
       this.deductionLogRepository.count({ where: { status: 0 } }),
-      this.deductionLogRepository.count({ 
-        where: { deductDate: today } 
+      this.deductionLogRepository.count({
+        where: { deductDate: today }
       }),
     ]);
 

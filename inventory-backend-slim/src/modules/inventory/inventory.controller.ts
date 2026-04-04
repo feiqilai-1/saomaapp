@@ -21,7 +21,7 @@ import { DeductionLogQueryDto } from './dto/deduction-log-query.dto';
 
 @Controller('inventory')
 export class InventoryController {
-  constructor(private readonly inventoryService: InventoryService) {}
+  constructor(private readonly inventoryService: InventoryService) { }
 
   /**
    * 获取商品列表
@@ -31,18 +31,28 @@ export class InventoryController {
   async findAll(
     @Query('name') name?: string,
     @Query('categoryId') categoryId?: string,
-    @Query('skip') skip = 0,
-    @Query('limit') limit = 100,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
   ) {
-    const items = await this.inventoryService.findAll(
+    const pageNum = page ? parseInt(page) : 1;
+    const limitNum = limit ? parseInt(limit) : 20;
+
+    const result = await this.inventoryService.findAll(
       name,
       categoryId ? parseInt(categoryId) : undefined,
-      +skip,
-      +limit,
+      pageNum,
+      limitNum,
     );
+
     return {
       code: 200,
-      data: items,
+      data: result.items,
+      pagination: {
+        total: result.total,
+        page: result.page,
+        limit: result.limit,
+        totalPages: Math.ceil(result.total / result.limit),
+      },
       message: '获取成功',
     };
   }
@@ -67,7 +77,7 @@ export class InventoryController {
    * 获取单个商品
    * GET /api/inventory/:id
    */
-  @Get(':id')
+  @Get('getOne/:id')
   async findOne(@Param('id', ParseIntPipe) id: number) {
     const item = await this.inventoryService.findById(id);
     return {
@@ -96,7 +106,7 @@ export class InventoryController {
    * 更新商品
    * PATCH /api/inventory/:id
    */
-  @Patch(':id')
+  @Patch('update/:id')
   async update(
     @Param('id', ParseIntPipe) id: number,
     @Body() updateDto: UpdateInventoryDto,
@@ -111,9 +121,9 @@ export class InventoryController {
 
   /**
    * 删除商品
-   * DELETE /api/inventory/:id
+   * DELETE /api/inventory/delete/:id
    */
-  @Delete(':id')
+  @Delete('/delete/:id')
   async remove(@Param('id', ParseIntPipe) id: number) {
     await this.inventoryService.remove(id);
     return {
@@ -126,7 +136,7 @@ export class InventoryController {
    * 手动调整库存
    * POST /api/inventory/:id/adjust
    */
-  @Post(':id/adjust')
+  @Post('adjust/:id')
   async adjustStock(
     @Param('id', ParseIntPipe) id: number,
     @Body() body,

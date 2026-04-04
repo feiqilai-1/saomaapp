@@ -1,45 +1,83 @@
-/**
- * 批量扣减库存DTO
- * 用于接收来自美团/饿了么等平台的订单数据，自动扣减库存
- */
+// src/modules/inventory/dto/deduct-inventory.dto.ts
 
-import { IsNumber, IsArray, ValidateNested, IsString, Min } from 'class-validator';
+import { IsNumber, IsArray, IsString, IsOptional, ValidateNested, Min, IsObject } from 'class-validator';
 import { Type } from 'class-transformer';
 
+/**
+ * 扣减商品DTO
+ */
 export class DeductProductDto {
-  @IsString({ message: '商品ID必须是字符串' })
+  @IsString()
   id: string;
 
-  @IsNumber({}, { message: '商品数量必须是数字' })
-  @Min(1, { message: '商品数量不能小于1' })
+  @IsNumber()
+  @Min(1)
   quantity: number;
+
+  @IsString()
+  @IsOptional()
+  name?: string;  // 商品名称（可选，用于记录）
 }
 
+/**
+ * 扣减订单DTO（增强版）
+ */
 export class DeductOrderDto {
-  @IsString({ message: '订单号必须是字符串' })
+  // ========== 基础订单信息 ==========
+  @IsString()
   orderId: string;
 
-  @IsNumber({}, { message: '订单状态必须是数字' })
-  status: number;
+  @IsNumber()
+  status: number;  // 订单状态（8=已完成）
 
-  /**
-   * 店铺索引
-   * 0 = 第一个店铺
-   * 1 = 第二个店铺
-   * 2 = 第三个店铺
-   */
-  @IsNumber({}, { message: '店铺索引必须是数字' })
-  shopIndex: number;
+  // ========== 店铺信息 ==========
+  @IsNumber()
+  shopIndex: number;  // 店铺索引(0,1,2...)
 
-  @IsArray({ message: '商品列表必须是数组' })
+  @IsString()
+  @IsOptional()
+  shopName?: string;  // 店铺名称
+
+  // ========== 订单编号信息 ==========
+  @IsNumber()
+  @IsOptional()
+  daySeq?: number;  // 当天订单编号
+
+  // ========== 时间信息 ==========
+  @IsNumber()
+  @IsOptional()
+  orderTime?: number;  // 订单发起时间戳（秒）
+
+  // ========== 金额信息 ==========
+  @IsNumber()
+  @IsOptional()
+  customerPay?: number;  // 顾客实际支付
+
+  @IsNumber()
+  @IsOptional()
+  platformCommission?: number;  // 平台佣金
+
+  @IsNumber()
+  @IsOptional()
+  actualAmount?: number;  // 实际到账金额
+
+  // ========== 原始数据 ==========
+  @IsObject()
+  @IsOptional()
+  rawData?: any;  // 原始订单JSON数据
+
+  // ========== 商品列表 ==========
+  @IsArray()
   @ValidateNested({ each: true })
   @Type(() => DeductProductDto)
   products: DeductProductDto[];
 }
 
+/**
+ * 批量扣减库存DTO
+ */
 export class DeductInventoryDto {
-
-  @IsArray({ message: '订单列表必须是数组' })
+  @IsArray()
   @ValidateNested({ each: true })
   @Type(() => DeductOrderDto)
   orders: DeductOrderDto[];

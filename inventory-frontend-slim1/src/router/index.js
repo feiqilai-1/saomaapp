@@ -1,13 +1,13 @@
 // Vue Router配置文件
-import { createRouter, createWebHistory } from 'vue-router'
-import InventoryList from '@/views/InventoryList.vue'
+import { createRouter, createWebHashHistory } from 'vue-router'
+import Index from '../views/Index.vue'
 
 // 路由配置
 const routes = [
   {
     path: '/',
     name: 'home',
-    component: InventoryList,  // 首页直接使用库存列表组件
+    component: Index,  // 首页
     meta: { title: '首页' }
   },
   {
@@ -51,13 +51,18 @@ const routes = [
     name: 'deduction-logs',
     component: () => import('@/views/DeductionLogs.vue'),
     meta: { title: '扣减日志' }
-  }
-
+  },
+  {
+    path: '/orders',
+    name: 'orders',
+    component: () => import('@/views/OrderList.vue'),
+    meta: { title: '订单记录' }
+  },
 ]
 
 // 创建路由实例
 const router = createRouter({
-  history: createWebHistory(import.meta.env.BASE_URL),  // 使用HTML5历史模式
+  history: createWebHashHistory(),  // 使用HTML5历史模式
   routes
 })
 

@@ -4,9 +4,6 @@
 -->
 <template>
   <div class="inventory-list">
-    <!-- 库存预警卡片 -->
-    <InventoryAlert :categories="categoryStore.categories" />
-
     <!-- 库存表格组件 -->
     <InventoryTable
       :data="inventoryStore.inventoryList"
@@ -24,9 +21,6 @@ import { onMounted } from 'vue'
 import { useInventoryStore } from '@/stores/inventory'
 import { useCategoryStore } from '@/stores/category'
 import InventoryTable from '@/components/InventoryTable.vue'
-import InventoryAlert from '@/components/InventoryAlert.vue'
-
-import { inventoryApi } from '@/api/inventory'
 
 // 状态管理
 const inventoryStore = useInventoryStore()

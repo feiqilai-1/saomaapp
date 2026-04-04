@@ -14,43 +14,57 @@
           </el-badge>
         </div>
       </el-header>
-      
+
       <el-container>
         <!-- 左侧导航菜单 -->
-         <!-- 启用路由模式，点击菜单会自动跳转 -->
+        <!-- 启用路由模式，点击菜单会自动跳转 -->
         <el-aside width="200px" class="aside">
-          <el-menu
-            :default-active="activeMenu"
-            class="menu"
-            router  
-          >
+          <el-menu :default-active="activeMenu" class="menu" router>
             <el-menu-item index="/">
-              <el-icon><HomeFilled /></el-icon>
+              <el-icon>
+                <HomeFilled />
+              </el-icon>
               <span>首页</span>
             </el-menu-item>
             <el-menu-item index="/inventory">
-              <el-icon><Goods /></el-icon>
+              <el-icon>
+                <Goods />
+              </el-icon>
               <span>库存列表</span>
             </el-menu-item>
             <el-menu-item index="/inventory/add">
-              <el-icon><Plus /></el-icon>
+              <el-icon>
+                <Plus />
+              </el-icon>
               <span>新增商品</span>
             </el-menu-item>
             <el-menu-item index="/categories">
-              <el-icon><Collection /></el-icon>
+              <el-icon>
+                <Collection />
+              </el-icon>
               <span>分类管理</span>
             </el-menu-item>
             <el-menu-item index="/exceptions">
-              <el-icon><Warning /></el-icon>
+              <el-icon>
+                <Warning />
+              </el-icon>
               <span>异常处理</span>
             </el-menu-item>
             <el-menu-item index="/deduction-logs">
-              <el-icon><Document /></el-icon>
+              <el-icon>
+                <Document />
+              </el-icon>
               <span>扣减日志</span>
+            </el-menu-item>
+            <el-menu-item index="/orders">
+              <el-icon>
+                <Document />
+              </el-icon>
+              <span>订单记录</span>
             </el-menu-item>
           </el-menu>
         </el-aside>
-        
+
         <!-- 主要内容区域 -->
         <el-main class="main">
           <!-- 路由出口，当前路由对应的组件会渲染在这里 -->
@@ -117,7 +131,7 @@ body {
   align-items: center;
   justify-content: space-between;
   padding: 0 20px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   height: 60px;
   flex-shrink: 0;
 }

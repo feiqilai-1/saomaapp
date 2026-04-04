@@ -30,7 +30,7 @@ export const useInventoryStore = defineStore('inventory', () => {
       const response = await inventoryApi.getList(params)
       // 处理后端返回的数据格式
       inventoryList.value = response.data.data || response.data
-      total.value = inventoryList.value.length
+      total.value = response.data.pagination.total
     } catch (error) {
       console.error('获取库存列表失败', error)
     } finally {

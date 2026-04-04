@@ -10,6 +10,8 @@ import { InventoryModule } from './modules/inventory/inventory.module';
 import { CategoryModule } from './modules/category/category.module';
 import { UploadModule } from './modules/upload/upload.module';
 import { LoggerMiddleware } from './common/middlewares/logger.middleware';
+import { OrderModule } from './modules/order/order.module';
+import { CommonModule } from './common/common.module';
 
 @Module({
   imports: [
@@ -17,7 +19,7 @@ import { LoggerMiddleware } from './common/middlewares/logger.middleware';
     ConfigModule.forRoot({
       isGlobal: true,
     }),
-    
+
     // TypeORM数据库连接配置
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
@@ -34,8 +36,9 @@ import { LoggerMiddleware } from './common/middlewares/logger.middleware';
         logging: true,             // 打印SQL日志
       }),
     }),
-    
+    CommonModule,  // 导入公共模块
     // 业务模块
+    OrderModule,
     InventoryModule,
     CategoryModule,
     UploadModule,

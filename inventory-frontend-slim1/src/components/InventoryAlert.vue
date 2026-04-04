@@ -39,7 +39,7 @@
     <el-empty v-else-if="alertList.length === 0" description="暂无库存预警" />
 
     <el-table v-else :data="alertList" border stripe size="small">
-      <el-table-column prop="sku" label="SKU" width="120" />
+      <el-table-column prop="sku" label="条形码" width="120" />
       <el-table-column prop="name" label="商品名称" min-width="200" show-overflow-tooltip />
       <el-table-column prop="quantity" label="当前库存" width="100" align="center">
         <template #default="{ row }">

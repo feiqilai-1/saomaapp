@@ -9923,7 +9923,7 @@ data = {
 }
 
 // 无sku的数据
-[
+noSku = [
     {
         "sku": "",
         "locatorCode": "",

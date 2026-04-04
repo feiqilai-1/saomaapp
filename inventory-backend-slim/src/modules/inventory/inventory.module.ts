@@ -4,7 +4,7 @@
  */
 
 
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ScheduleModule } from '@nestjs/schedule';
 import { InventoryController } from './inventory.controller';
@@ -15,6 +15,7 @@ import { OrderException } from './entities/order-exception.entity';
 import { DeductionLog } from './entities/deduction-log.entity';
 import { LogCleanupTask } from './tasks/log-cleanup.task';
 import { CategoryModule } from '../category/category.module';
+import { OrderModule } from '../order/order.module';  // 导入 OrderModule
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { CategoryModule } from '../category/category.module';
       DeductionLog,
     ]),
     CategoryModule,
+    forwardRef(() => OrderModule),  // 使用 forwardRef 解决循环依赖
   ],
   controllers: [InventoryController],
   providers: [InventoryService, LogCleanupTask],
